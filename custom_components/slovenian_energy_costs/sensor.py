@@ -38,12 +38,26 @@ class SECSensorDescription(SensorEntityDescription):
 
     value_fn: Callable[[BillingCoordinator], StateType | Decimal | datetime | None]
     attr_fn: Callable[[BillingCoordinator], dict[str, Any]] | None = None
+    # For TOTAL sensors whose value restarts from zero (month, year, reset).
+    last_reset_fn: Callable[[BillingCoordinator], datetime | None] | None = None
 
 
 def _dec(value: Decimal | None, places: str = "0.000001") -> float | None:
     if value is None:
         return None
     return float(value.quantize(Decimal(places)))
+
+
+def _monetary_reset_at(c: BillingCoordinator) -> datetime | None:
+    return c.data.monetary_reset_at
+
+
+def _month_cycle_start(c: BillingCoordinator) -> datetime | None:
+    return c.data.monthly.cycle_started_at if c.data.monthly else None
+
+
+def _net_metering_cycle_start(c: BillingCoordinator) -> datetime | None:
+    return c.data.net_metering.cycle_started_at if c.data.net_metering else None
 
 
 SENSORS: tuple[SECSensorDescription, ...] = (
@@ -86,6 +100,7 @@ SENSORS: tuple[SECSensorDescription, ...] = (
     SECSensorDescription(
         key="grid_variable_cost_total",
         translation_key="grid_variable_cost_total",
+        last_reset_fn=_monetary_reset_at,
         native_unit_of_measurement=CURRENCY_EURO,
         device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.TOTAL,
@@ -95,6 +110,7 @@ SENSORS: tuple[SECSensorDescription, ...] = (
     SECSensorDescription(
         key="supplier_energy_cost_total",
         translation_key="supplier_energy_cost_total",
+        last_reset_fn=_monetary_reset_at,
         native_unit_of_measurement=CURRENCY_EURO,
         device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.TOTAL,
@@ -104,6 +120,7 @@ SENSORS: tuple[SECSensorDescription, ...] = (
     SECSensorDescription(
         key="network_energy_cost_total",
         translation_key="network_energy_cost_total",
+        last_reset_fn=_monetary_reset_at,
         native_unit_of_measurement=CURRENCY_EURO,
         device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.TOTAL,
@@ -113,6 +130,7 @@ SENSORS: tuple[SECSensorDescription, ...] = (
     SECSensorDescription(
         key="invoice_cost_total",
         translation_key="invoice_cost_total",
+        last_reset_fn=_monetary_reset_at,
         native_unit_of_measurement=CURRENCY_EURO,
         device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.TOTAL,
@@ -122,6 +140,7 @@ SENSORS: tuple[SECSensorDescription, ...] = (
     SECSensorDescription(
         key="souporaba_savings_total",
         translation_key="souporaba_savings_total",
+        last_reset_fn=_monetary_reset_at,
         native_unit_of_measurement=CURRENCY_EURO,
         device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.TOTAL,
@@ -154,6 +173,7 @@ SENSORS: tuple[SECSensorDescription, ...] = (
     SECSensorDescription(
         key="month_estimated_invoice",
         translation_key="month_estimated_invoice",
+        last_reset_fn=_month_cycle_start,
         native_unit_of_measurement=CURRENCY_EURO,
         device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.TOTAL,
@@ -165,6 +185,7 @@ SENSORS: tuple[SECSensorDescription, ...] = (
     SECSensorDescription(
         key="month_supplier_energy_cost",
         translation_key="month_supplier_energy_cost",
+        last_reset_fn=_month_cycle_start,
         native_unit_of_measurement=CURRENCY_EURO,
         device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.TOTAL,
@@ -178,6 +199,7 @@ SENSORS: tuple[SECSensorDescription, ...] = (
     SECSensorDescription(
         key="month_network_energy_cost",
         translation_key="month_network_energy_cost",
+        last_reset_fn=_month_cycle_start,
         native_unit_of_measurement=CURRENCY_EURO,
         device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.TOTAL,
@@ -191,6 +213,7 @@ SENSORS: tuple[SECSensorDescription, ...] = (
     SECSensorDescription(
         key="month_network_power_cost",
         translation_key="month_network_power_cost",
+        last_reset_fn=_month_cycle_start,
         native_unit_of_measurement=CURRENCY_EURO,
         device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.TOTAL,
@@ -255,6 +278,7 @@ SENSORS: tuple[SECSensorDescription, ...] = (
     SECSensorDescription(
         key="souporaba_supplier_savings_total",
         translation_key="souporaba_supplier_savings_total",
+        last_reset_fn=_monetary_reset_at,
         native_unit_of_measurement=CURRENCY_EURO,
         device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.TOTAL,
@@ -264,6 +288,7 @@ SENSORS: tuple[SECSensorDescription, ...] = (
     SECSensorDescription(
         key="souporaba_unused_allocation_value_total",
         translation_key="souporaba_unused_allocation_value_total",
+        last_reset_fn=_monetary_reset_at,
         native_unit_of_measurement=CURRENCY_EURO,
         device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.TOTAL,
@@ -308,6 +333,7 @@ SENSORS: tuple[SECSensorDescription, ...] = (
     SECSensorDescription(
         key="net_metering_balance",
         translation_key="net_metering_balance",
+        last_reset_fn=_net_metering_cycle_start,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL,
@@ -321,6 +347,7 @@ SENSORS: tuple[SECSensorDescription, ...] = (
     SECSensorDescription(
         key="eligible_export",
         translation_key="eligible_export",
+        last_reset_fn=_net_metering_cycle_start,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL,
@@ -334,6 +361,7 @@ SENSORS: tuple[SECSensorDescription, ...] = (
     SECSensorDescription(
         key="shared_energy_deducted",
         translation_key="shared_energy_deducted",
+        last_reset_fn=_net_metering_cycle_start,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL,
@@ -347,6 +375,7 @@ SENSORS: tuple[SECSensorDescription, ...] = (
     SECSensorDescription(
         key="annual_import",
         translation_key="annual_import",
+        last_reset_fn=_net_metering_cycle_start,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL,
@@ -360,6 +389,7 @@ SENSORS: tuple[SECSensorDescription, ...] = (
     SECSensorDescription(
         key="annual_export",
         translation_key="annual_export",
+        last_reset_fn=_net_metering_cycle_start,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL,
@@ -444,6 +474,10 @@ class SlovenianEnergyCostsSensor(SensorEntity):
     def _update_state(self) -> None:
         value = self.entity_description.value_fn(self._coordinator)
         self._attr_native_value = value
+        if self.entity_description.last_reset_fn:
+            self._attr_last_reset = self.entity_description.last_reset_fn(
+                self._coordinator
+            )
         if self.entity_description.attr_fn:
             self._attr_extra_state_attributes = self.entity_description.attr_fn(
                 self._coordinator

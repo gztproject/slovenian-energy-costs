@@ -47,12 +47,7 @@ def apply_interval_to_net_metering(
     state.observed_import_kwh += import_delta
     state.shared_deducted_kwh += shared_deduction
 
-    opening = (
-        state.opening_balance_kwh
-        if state.opening_balance_kwh is not None
-        else Decimal("0")
-    )
-    balance = opening + state.eligible_export_kwh - state.observed_import_kwh
+    balance = state.balance_kwh
 
     if state.history_complete:
         status = "complete"
@@ -87,26 +82,70 @@ def _history_complete_for_year(
     return False
 
 
+def _config_opening_for_year(
+    config: SiteConfig, year: int
+) -> tuple[Decimal, date | None] | None:
+    """The configured opening, if it belongs to ``year``.
+
+    An opening is a balance for one settlement year. A dated opening belongs
+    to the year of its date. An undated one belongs to the first year it is
+    applied to; a year started by a rollover never takes it.
+    """
+    balance = config.net_metering_opening_balance
+    if balance is None:
+        return None
+    opening_date = config.net_metering_opening_date
+    if opening_date is not None and opening_date.year != year:
+        return None
+    return balance, opening_date
+
+
+def _apply_config_opening(
+    state: NetMeteringState,
+    opening: tuple[Decimal, date | None],
+    *,
+    recording_started: date | None,
+) -> None:
+    state.opening_balance_kwh, state.opening_date = opening
+    state.opening_source = "config"
+    state.history_complete = _history_complete_for_year(
+        state.year,
+        opening=state.opening_balance_kwh,
+        opening_date=state.opening_date,
+        recording_started=recording_started,
+    )
+
+
 def create_year_state(
     year: int,
     config: SiteConfig,
     *,
     recording_started: date | None = None,
+    rolled_over: bool = False,
 ) -> NetMeteringState:
-    """Create net-metering state for a calendar year."""
-    opening = config.net_metering_opening_balance
-    opening_date = config.net_metering_opening_date
-    return NetMeteringState(
-        year=year,
-        opening_balance_kwh=opening,
-        opening_date=opening_date,
-        history_complete=_history_complete_for_year(
+    """Create net-metering state for a calendar year.
+
+    ``rolled_over`` means the integration was tracking the previous year when
+    this one started, so the new year is observed from 1 January with a zero
+    opening, unless the configuration has a dated opening for this year.
+    """
+    state = NetMeteringState(year=year)
+    opening = _config_opening_for_year(config, year)
+    if opening is not None and (opening[1] is not None or not rolled_over):
+        _apply_config_opening(state, opening, recording_started=recording_started)
+    elif rolled_over:
+        state.opening_balance_kwh = Decimal("0")
+        state.opening_date = date(year, 1, 1)
+        state.opening_source = "rollover"
+        state.history_complete = True
+    else:
+        state.history_complete = _history_complete_for_year(
             year,
-            opening=opening,
-            opening_date=opening_date,
+            opening=None,
+            opening_date=None,
             recording_started=recording_started,
-        ),
-    )
+        )
+    return state
 
 
 def apply_opening_from_config(
@@ -115,15 +154,27 @@ def apply_opening_from_config(
     *,
     recording_started: date | None = None,
 ) -> NetMeteringState:
-    """Update opening fields on an existing year state; keep observed totals."""
-    state.opening_balance_kwh = config.net_metering_opening_balance
-    state.opening_date = config.net_metering_opening_date
-    state.history_complete = _history_complete_for_year(
-        state.year,
-        opening=state.opening_balance_kwh,
-        opening_date=state.opening_date,
-        recording_started=recording_started,
-    )
+    """Update opening fields on an existing year state; keep observed totals.
+
+    Only an opening that belongs to the state's year is applied. If the
+    configured opening was cleared or moved to another year, an opening that
+    came from the configuration is removed again.
+    """
+    opening = _config_opening_for_year(config, state.year)
+    if opening is not None:
+        if opening[1] is None and state.opening_source == "rollover":
+            return state  # an undated opening belongs to an earlier year
+        _apply_config_opening(state, opening, recording_started=recording_started)
+    elif state.opening_source == "config":
+        state.opening_balance_kwh = None
+        state.opening_date = None
+        state.opening_source = "none"
+        state.history_complete = _history_complete_for_year(
+            state.year,
+            opening=None,
+            opening_date=None,
+            recording_started=recording_started,
+        )
     return state
 
 

@@ -62,6 +62,12 @@ balance = opening + eligible_export − physical_import
 
 Unused allocation is still deducted from the donor. Incomplete history is marked explicitly.
 
+**Settlement year.** The balance runs per calendar year.
+- An opening balance belongs to the year of its date. An undated opening belongs to the year it was first entered for.
+- If the integration was running when a year started, the new year opens at 0 kWh and its history is complete. The closed year is kept in storage as the previous year.
+- An interval belongs to the month and year it started in, so the 23:45–24:00 interval of 31 December is booked into December and the old year.
+- Monthly and net-metering sensors report `last_reset` from the first cycle that starts after upgrading to 0.1.0b6, so Home Assistant statistics treat each reset as a new cycle instead of a negative value. The money totals report the time of the last `reset_monetary_costs` call.
+
 ## Energy dashboard cost sensor vs invoice sensor
 
 | Sensor | Includes |

@@ -225,8 +225,6 @@ class BillingCoordinator:
     ) -> None:
         now = now or dt_util.now()
         self._refresh_prices(now)
-        self._ensure_monthly(now.date())
-        self._ensure_net_metering(now.date())
 
         if self.config.settlement_source == SETTLEMENT_SOUPORABA:
             if self.souporaba_adapter is not None:
@@ -235,7 +233,11 @@ class BillingCoordinator:
         else:
             self._process_physical(now)
 
+        # Roll periods only after booking, so the interval that ends at
+        # midnight still lands in the month and year it belongs to.
         today = to_local(now).date()
+        self._ensure_monthly(today)
+        self._ensure_net_metering(today)
         self._maybe_charge_monthly(today)
         self._check_tariff_coverage(today)
         await self.store.async_save()
@@ -304,6 +306,11 @@ class BillingCoordinator:
         if interval.interval_id in self.data.processed_interval_ids:
             return True
 
+        # An interval belongs to the month and year it started in.
+        interval_day = to_local(interval.interval_start).date()
+        self._ensure_monthly(interval_day)
+        self._ensure_net_metering(interval_day)
+
         dynamic = None
         if self.config.dynamic_price_entity:
             dynamic = _to_decimal(
@@ -338,12 +345,10 @@ class BillingCoordinator:
                 self.data.monthly.recompute_invoice()
 
             models = set(self.config.billing_models)
-            if models & {MODEL_NET_METERING, MODEL_SOUPORABA_DONOR}:
-                if self.data.net_metering is None:
-                    self._ensure_net_metering(
-                        to_local(interval.interval_start).date()
-                    )
-                assert self.data.net_metering is not None
+            if self.data.net_metering is not None and models & {
+                MODEL_NET_METERING,
+                MODEL_SOUPORABA_DONOR,
+            }:
                 apply_interval_to_net_metering(
                     self.data.net_metering, interval, config=self.config
                 )
@@ -407,29 +412,52 @@ class BillingCoordinator:
         )
 
     def _ensure_monthly(self, today: date | None = None) -> None:
-        today = today or dt_util.now().date()
-        if (
-            self.data.monthly is None
-            or self.data.monthly.year != today.year
-            or self.data.monthly.month != today.month
+        """Start a new month when ``today`` is later than the current one.
+
+        Periods only move forward: a late interval from an earlier month is
+        booked into the current month rather than wiping it.
+        """
+        today = today or to_local(dt_util.now()).date()
+        monthly = self.data.monthly
+        if monthly is None or (today.year, today.month) > (
+            monthly.year,
+            monthly.month,
         ):
             self.data.monthly = MonthlyPeriodState(
-                year=today.year, month=today.month
+                year=today.year,
+                month=today.month,
+                # A month the integration rolled into starts a new cycle.
+                cycle_started_at=(
+                    datetime(today.year, today.month, 1, tzinfo=TZ)
+                    if monthly is not None
+                    else None
+                ),
             )
 
     def _ensure_net_metering(self, today: date | None = None) -> None:
-        today = today or dt_util.now().date()
+        """Start a new net-metering year when ``today`` is in a later year."""
+        today = today or to_local(dt_util.now()).date()
         models = set(self.config.billing_models)
         if not models & {MODEL_NET_METERING, MODEL_SOUPORABA_DONOR}:
             return
-        if (
-            self.data.net_metering is None
-            or self.data.net_metering.year != today.year
-        ):
-            self.data.net_metering = create_year_state(today.year, self.config)
+        current = self.data.net_metering
+        if current is None or today.year > current.year:
+            if current is not None:
+                self.data.net_metering_previous = current
+            self.data.net_metering = create_year_state(
+                today.year,
+                self.config,
+                # Tracking the previous year means this one is observed from
+                # 1 January, starting from zero.
+                rolled_over=current is not None and current.year == today.year - 1,
+            )
+            if current is not None:
+                self.data.net_metering.cycle_started_at = datetime(
+                    today.year, 1, 1, tzinfo=TZ
+                )
         else:
             # Options/config may update opening without recreating the year.
-            apply_opening_from_config(self.data.net_metering, self.config)
+            apply_opening_from_config(current, self.config)
 
     def _refresh_prices(self, when: datetime) -> None:
         dynamic = None
@@ -484,8 +512,10 @@ class BillingCoordinator:
             self.data.monthly.to_dict() if self.data.monthly is not None else None
         )
         self.data.counters.reset_monetary()
+        self.data.monetary_reset_at = now
         if self.data.monthly is not None:
             self.data.monthly.reset_monetary()
+            self.data.monthly.cycle_started_at = now
         self.data.adjustments.append(
             {
                 "type": "reset_monetary",

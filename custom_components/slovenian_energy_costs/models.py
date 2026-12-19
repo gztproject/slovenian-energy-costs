@@ -575,6 +575,10 @@ class MonthlyPeriodState:
     estimated_invoice: Decimal = Decimal("0")
     power_charged: bool = False
     fixed_charged: bool = False
+    # Start of the current statistics cycle, used as the sensors' last_reset.
+    # None for a cycle that began before 0.1.0b6, so upgrading never tells
+    # Home Assistant that a cycle restarted mid-way.
+    cycle_started_at: datetime | None = None
 
     def recompute_invoice(self) -> None:
         """Estimated invoice = sum of the components (fixed fee is in other)."""
@@ -607,6 +611,7 @@ class MonthlyPeriodState:
             "estimated_invoice": str(self.estimated_invoice),
             "power_charged": self.power_charged,
             "fixed_charged": self.fixed_charged,
+            "cycle_started_at": _dt_iso(self.cycle_started_at),
         }
 
     @classmethod
@@ -624,6 +629,7 @@ class MonthlyPeriodState:
             power_charged=power_charged,
             # Before 0.1.0b5 the fixed fee was charged together with power.
             fixed_charged=bool(data.get("fixed_charged", power_charged)),
+            cycle_started_at=_parse_dt(data.get("cycle_started_at")),
         )
         # Older versions double-counted the fixed fee in the stored total.
         state.recompute_invoice()
@@ -641,6 +647,13 @@ class NetMeteringState:
     observed_import_kwh: Decimal = Decimal("0")
     observed_export_kwh: Decimal = Decimal("0")
     shared_deducted_kwh: Decimal = Decimal("0")
+    # Where the opening came from: "config" (setup/options), "rollover"
+    # (the integration was running when the year started) or "none".
+    opening_source: str = "none"
+    # Start of the current statistics cycle, used as the sensors' last_reset.
+    # None for a cycle that began before 0.1.0b6, so upgrading never tells
+    # Home Assistant that a cycle restarted mid-way.
+    cycle_started_at: datetime | None = None
 
     @property
     def eligible_export_kwh(self) -> Decimal:
@@ -648,7 +661,8 @@ class NetMeteringState:
 
     @property
     def balance_kwh(self) -> Decimal:
-        return self.eligible_export_kwh - self.observed_import_kwh
+        opening = self.opening_balance_kwh or Decimal("0")
+        return opening + self.eligible_export_kwh - self.observed_import_kwh
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -665,11 +679,14 @@ class NetMeteringState:
             "observed_import_kwh": str(self.observed_import_kwh),
             "observed_export_kwh": str(self.observed_export_kwh),
             "shared_deducted_kwh": str(self.shared_deducted_kwh),
+            "opening_source": self.opening_source,
+            "cycle_started_at": _dt_iso(self.cycle_started_at),
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> NetMeteringState:
         opening_date = data.get("opening_date")
+        has_opening = data.get("opening_balance_kwh") is not None
         return cls(
             year=int(data["year"]),
             opening_balance_kwh=(
@@ -684,6 +701,11 @@ class NetMeteringState:
             observed_import_kwh=_d(data.get("observed_import_kwh", "0")),
             observed_export_kwh=_d(data.get("observed_export_kwh", "0")),
             shared_deducted_kwh=_d(data.get("shared_deducted_kwh", "0")),
+            # Before 0.1.0b6 an opening could only come from the config.
+            opening_source=str(
+                data.get("opening_source") or ("config" if has_opening else "none")
+            ),
+            cycle_started_at=_parse_dt(data.get("cycle_started_at")),
         )
 
 
@@ -737,9 +759,13 @@ class IntegrationStorage:
     counters: CostCounters = field(default_factory=CostCounters)
     monthly: MonthlyPeriodState | None = None
     net_metering: NetMeteringState | None = None
+    # The last closed net-metering year, kept for its final balance.
+    net_metering_previous: NetMeteringState | None = None
     last_reconciliation_status: str | None = None
     billing_data_quality: str = ComputationQuality.INCOMPLETE.value
     adjustments: list[dict[str, Any]] = field(default_factory=list)
+    # When reset_monetary_costs last zeroed the money totals (0.1.0b6+).
+    monetary_reset_at: datetime | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -760,9 +786,15 @@ class IntegrationStorage:
             "net_metering": (
                 self.net_metering.to_dict() if self.net_metering else None
             ),
+            "net_metering_previous": (
+                self.net_metering_previous.to_dict()
+                if self.net_metering_previous
+                else None
+            ),
             "last_reconciliation_status": self.last_reconciliation_status,
             "billing_data_quality": self.billing_data_quality,
             "adjustments": list(self.adjustments[-MAX_STORED_ADJUSTMENTS:]),
+            "monetary_reset_at": _dt_iso(self.monetary_reset_at),
         }
 
     @classmethod
@@ -773,6 +805,7 @@ class IntegrationStorage:
         last_result = data.get("last_billing_result")
         monthly = data.get("monthly")
         net = data.get("net_metering")
+        previous = data.get("net_metering_previous")
         return cls(
             version=int(data.get("version", 1)),
             baseline_initialized=bool(data.get("baseline_initialized", False)),
@@ -797,9 +830,15 @@ class IntegrationStorage:
             net_metering=(
                 NetMeteringState.from_dict(net) if isinstance(net, dict) else None
             ),
+            net_metering_previous=(
+                NetMeteringState.from_dict(previous)
+                if isinstance(previous, dict)
+                else None
+            ),
             last_reconciliation_status=data.get("last_reconciliation_status"),
             billing_data_quality=data.get(
                 "billing_data_quality", ComputationQuality.INCOMPLETE.value
             ),
             adjustments=list(data.get("adjustments") or [])[-MAX_STORED_ADJUSTMENTS:],
+            monetary_reset_at=_parse_dt(data.get("monetary_reset_at")),
         )
