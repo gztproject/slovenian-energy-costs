@@ -4,7 +4,8 @@ These tests are the spec for the missing limit. They fail while every
 reset appends another snapshot and the storage document keeps the whole
 list. They pass when both of the following hold:
 
-* A signed-in non-admin user can reset at most 8 times on one local day.
+* An administrator (or an automation they set up) can reset at most 8
+  times on one local day.
   The day is the calendar date of ``homeassistant.util.dt.now``, the same
   clock the audit timestamp uses. A rejected call must not change the
   coordinator or the storage file.
@@ -24,7 +25,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 import pytest
-from homeassistant.auth.const import GROUP_ID_USER
+from homeassistant.auth.const import GROUP_ID_ADMIN
 from homeassistant.components.websocket_api.auth import (
     TYPE_AUTH,
     TYPE_AUTH_OK,
@@ -71,13 +72,15 @@ async def _read_bytes(hass: HomeAssistant, path: Path) -> bytes:
     return await hass.async_add_executor_job(path.read_bytes)
 
 
-async def _non_admin_token(hass: HomeAssistant) -> tuple[MockUser, str]:
-    group = await hass.auth.async_get_group(GROUP_ID_USER)
+async def _admin_token(hass: HomeAssistant) -> tuple[MockUser, str]:
+    # The service is admin-only, so the quota and the history cap are what
+    # stop an administrator's runaway automation from growing the file.
+    group = await hass.auth.async_get_group(GROUP_ID_ADMIN)
     assert group is not None
-    user = MockUser(name="Household member", groups=[group]).add_to_hass(hass)
+    user = MockUser(name="Household admin", groups=[group]).add_to_hass(hass)
     assert user.is_active
     assert not user.is_owner
-    assert not user.is_admin
+    assert user.is_admin
     refresh = await hass.auth.async_create_refresh_token(user, CLIENT_ID)
     return user, hass.auth.async_create_access_token(refresh)
 
@@ -212,9 +215,9 @@ async def test_single_site_reset_stops_after_daily_quota(
     site_config: SiteConfig,
     local_clock: dict[str, datetime],
 ) -> None:
-    """A non-admin loop against the only site cannot grow that site's file."""
+    """A reset loop against the only site cannot grow that site's file."""
     assert await async_setup(hass, {})
-    _user, token = await _non_admin_token(hass)
+    _user, token = await _admin_token(hass)
     http_client, client = await _connect(hass, aiohttp_client, token)
     entry_id = uuid4().hex
     coordinator = await _start_site(hass, entry_id, site_config)
@@ -269,7 +272,7 @@ async def test_named_entry_reset_caps_history_and_leaves_other_site(
         STORED_ADJUSTMENT_LIMIT + _EXTRA_SUCCESSFUL_RESETS
     )
     assert await async_setup(hass, {})
-    _user, token = await _non_admin_token(hass)
+    _user, token = await _admin_token(hass)
     http_client, client = await _connect(hass, aiohttp_client, token)
     targeted_id = uuid4().hex
     other_id = uuid4().hex

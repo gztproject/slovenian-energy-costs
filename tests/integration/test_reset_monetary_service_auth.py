@@ -500,7 +500,7 @@ async def test_admin_reset_zeroes_only_the_named_site_and_keeps_interval_ids(
     assert stored_alpha["monthly"]["estimated_invoice"] == "0"
     assert stored_alpha["monthly"]["power_charged"] is True
 
-    await alpha._book_interval(
+    alpha._book_interval(
         SettlementInterval(
             interval_id=INTERVAL_ALPHA,
             interval_start=datetime(2026, 11, 20, 9, 0),
