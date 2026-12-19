@@ -147,6 +147,11 @@ class SouporabaAdapter:
             self._unsub()
             self._unsub = None
 
+    def release(self, interval_id: str) -> None:
+        """Forget an interval so the next poll offers it again (booking failed)."""
+        self._processed_ids.discard(interval_id)
+        self._emitted = [i for i in self._emitted if i.interval_id != interval_id]
+
     @callback
     def _handle_state_change(self, event: Event) -> None:
         self.hass.async_create_task(self.async_poll())

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from ..models import (
@@ -12,7 +12,12 @@ from ..models import (
     SettlementInterval,
     SiteConfig,
 )
-from ..tariffs.rate_registry import RateRegistry, get_default_registry
+from ..tariffs.calendar import get_tariff_block, to_local
+from ..tariffs.rate_registry import (
+    MissingTariffError,
+    RateRegistry,
+    get_default_registry,
+)
 from .energy_costs import calculate_supplier_energy_cost
 from .levies import calculate_levies
 from .network_energy import calculate_network_energy
@@ -25,6 +30,28 @@ from .souporaba import (
     verify_souporaba_invariants,
 )
 from .vat import apply_vat
+
+NOTE_NETWORK_RATE_MISSING = "network_rate_missing"
+NOTE_SCHEDULE_ASSUMED = "network_schedule_assumed"
+
+
+def is_bookable(result: BillingIntervalResult) -> bool:
+    """Return True if a result's money and energy belong in the counters.
+
+    Incomplete results caused only by missing network rates are still booked:
+    supplier energy, levies and VAT are known, and the result is flagged.
+    """
+    if result.quality in {ComputationQuality.ACTUAL, ComputationQuality.ESTIMATED}:
+        return True
+    return (
+        result.quality == ComputationQuality.INCOMPLETE
+        and NOTE_NETWORK_RATE_MISSING in result.notes
+    )
+
+
+def _local_date(when: datetime) -> date:
+    """Calendar date in Europe/Ljubljana (bundled tables use local dates)."""
+    return to_local(when).date()
 
 
 class BillingEngine:
@@ -49,6 +76,9 @@ class BillingEngine:
         notes: list[str] = []
         charges: list[ChargeLine] = []
         quality = classify_settlement(interval)
+        tariff_version = self.registry.version_for(
+            _local_date(interval.interval_start)
+        )
 
         if not should_book_financially(interval):
             notes.append("settlement_not_accumulated_or_invalid")
@@ -71,7 +101,7 @@ class BillingEngine:
                 souporaba_savings=Decimal("0"),
                 unused_allocation_value=Decimal("0"),
                 quality=quality,
-                tariff_version=self.registry.tariff_version,
+                tariff_version=tariff_version,
                 notes=tuple(notes),
             )
 
@@ -97,8 +127,10 @@ class BillingEngine:
             registry=self.registry,
         )
         if network_warning:
-            notes.append(network_warning)
+            notes.extend((NOTE_NETWORK_RATE_MISSING, network_warning))
             quality = ComputationQuality.INCOMPLETE
+        if get_tariff_block(interval.interval_start).schedule_assumed:
+            notes.append(NOTE_SCHEDULE_ASSUMED)
         if network_line:
             charges.append(network_line)
 
@@ -108,13 +140,11 @@ class BillingEngine:
         )
         charges.extend(levy_lines)
 
-        # VAT on VAT-applicable net components (supplier if ex-VAT, network, levies)
-        vat_base = Decimal("0")
-        if not self.config.prices_include_vat:
-            vat_base += supplier_cost
-        else:
-            notes.append("supplier_prices_include_vat_no_double_vat")
-        vat_base += network_cost + levies_total
+        # supplier_cost is always ex-VAT (VAT-inclusive contract prices are
+        # converted by the resolver), so VAT applies to every component once.
+        if self.config.prices_include_vat:
+            notes.append("supplier_prices_include_vat_converted_to_ex_vat")
+        vat_base = supplier_cost + network_cost + levies_total
         vat = apply_vat(vat_base, self.config.vat_rate)
 
         # Variable cost for Energy dashboard: supplier + network energy + levies + VAT
@@ -149,7 +179,7 @@ class BillingEngine:
             souporaba_savings=savings,
             unused_allocation_value=unused_value,
             quality=quality,
-            tariff_version=self.registry.tariff_version,
+            tariff_version=tariff_version,
             network_block=block,
             supplier_tariff=price.tariff_label,
             charges=tuple(charges),
@@ -168,7 +198,6 @@ class BillingEngine:
         Combined is the ordinary marginal cost of physical grid electricity
         before Souporaba settlement.
         """
-        from ..tariffs.calendar import get_tariff_block
         from ..tariffs.network_rates import get_network_energy_rate
         from ..tariffs.supplier_rates import SupplierPriceResolver
 
@@ -182,12 +211,12 @@ class BillingEngine:
         block = get_tariff_block(when).block
         try:
             net_rate = get_network_energy_rate(
-                when.date(),
+                _local_date(when),
                 customer_category=self.config.customer_category,
                 network_block=block,
                 registry=self.registry,
             ).value
-        except Exception:  # noqa: BLE001
+        except MissingTariffError:
             net_rate = Decimal("0")
 
         levies = Decimal("0")
@@ -195,16 +224,7 @@ class BillingEngine:
             levies = self.config.excise_rate + self.config.ove_spte_rate
 
         net_and_levies = net_rate + levies
-        if include_vat and not self.config.prices_include_vat:
-            # Supplier already optionally includes VAT; add VAT on network+levies
-            combined = supplier_unit + apply_vat(
-                net_and_levies, self.config.vat_rate
-            ) + net_and_levies
-            # clearer: combined = supplier_inc_or_ex + (network+levies)*(1+vat)
-            combined = supplier_unit + net_and_levies * (
-                Decimal("1") + self.config.vat_rate
-            )
-        elif include_vat and self.config.prices_include_vat:
+        if include_vat:
             combined = supplier_unit + net_and_levies * (
                 Decimal("1") + self.config.vat_rate
             )

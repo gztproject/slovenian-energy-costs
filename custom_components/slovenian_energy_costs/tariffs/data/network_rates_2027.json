@@ -1,0 +1,382 @@
+{
+  "tariff_version": "TP2027-UL2392-26",
+  "title": "Akt o določitvi tarifnih postavk za omrežnine elektrooperaterjev",
+  "source_url": "https://pisrs.si/pregledPredpisa?sop=2026-01-3052",
+  "source_document_url": "https://www.agen-rs.si/documents/10926/32579/Tarifne+postavke+omre%C5%BEnine+za+leto+2027/ada22691-c550-4c47-9f34-4ea1c1032773",
+  "source_date": "2026-12-01",
+  "effective_from": "2027-01-01",
+  "effective_until": "2027-12-31",
+  "notes": "Uradni list RS, št. 2392/26. Combined transmission + distribution rates (each cell also lists both components for audit). Excludes VAT, taxes, excise and other levies. Reduced block-1 power per 2. and 3. člen (transitional periods Jan-Feb and Nov-Dec 2027, Article 56.b of the methodology).",
+  "combined": {
+    "0": {
+      "1": {
+        "power": "3.23942",
+        "energy": "0.02174",
+        "transmission": {
+          "power": "0.24786",
+          "energy": "0.00739"
+        },
+        "distribution": {
+          "power": "2.99156",
+          "energy": "0.01435"
+        }
+      },
+      "2": {
+        "power": "1.86803",
+        "energy": "0.02114",
+        "transmission": {
+          "power": "0.12960",
+          "energy": "0.00706"
+        },
+        "distribution": {
+          "power": "1.73843",
+          "energy": "0.01408"
+        }
+      },
+      "3": {
+        "power": "0.68853",
+        "energy": "0.01969",
+        "transmission": {
+          "power": "0.05793",
+          "energy": "0.00638"
+        },
+        "distribution": {
+          "power": "0.63060",
+          "energy": "0.01331"
+        }
+      },
+      "4": {
+        "power": "0.17385",
+        "energy": "0.01626",
+        "transmission": {
+          "power": "0.00520",
+          "energy": "0.00458"
+        },
+        "distribution": {
+          "power": "0.16865",
+          "energy": "0.01168"
+        }
+      },
+      "5": {
+        "power": "0.00544",
+        "energy": "0.01886",
+        "transmission": {
+          "power": "0.00016",
+          "energy": "0.00595"
+        },
+        "distribution": {
+          "power": "0.00528",
+          "energy": "0.01291"
+        }
+      }
+    },
+    "1": {
+      "1": {
+        "power": "4.04644",
+        "energy": "0.01407",
+        "transmission": {
+          "power": "0.56159",
+          "energy": "0.00660"
+        },
+        "distribution": {
+          "power": "3.48485",
+          "energy": "0.00747"
+        }
+      },
+      "2": {
+        "power": "2.56402",
+        "energy": "0.01391",
+        "transmission": {
+          "power": "0.32686",
+          "energy": "0.00648"
+        },
+        "distribution": {
+          "power": "2.23716",
+          "energy": "0.00743"
+        }
+      },
+      "3": {
+        "power": "0.65238",
+        "energy": "0.01331",
+        "transmission": {
+          "power": "0.09288",
+          "energy": "0.00620"
+        },
+        "distribution": {
+          "power": "0.55950",
+          "energy": "0.00711"
+        }
+      },
+      "4": {
+        "power": "0.10021",
+        "energy": "0.01239",
+        "transmission": {
+          "power": "0.01875",
+          "energy": "0.00555"
+        },
+        "distribution": {
+          "power": "0.08146",
+          "energy": "0.00684"
+        }
+      },
+      "5": {
+        "power": "0.00184",
+        "energy": "0.01271",
+        "transmission": {
+          "power": "0.00026",
+          "energy": "0.00588"
+        },
+        "distribution": {
+          "power": "0.00158",
+          "energy": "0.00683"
+        }
+      }
+    },
+    "2": {
+      "1": {
+        "power": "3.26994",
+        "energy": "0.01224",
+        "transmission": {
+          "power": "0.62311",
+          "energy": "0.00676"
+        },
+        "distribution": {
+          "power": "2.64683",
+          "energy": "0.00548"
+        }
+      },
+      "2": {
+        "power": "2.07242",
+        "energy": "0.01209",
+        "transmission": {
+          "power": "0.36248",
+          "energy": "0.00665"
+        },
+        "distribution": {
+          "power": "1.70994",
+          "energy": "0.00544"
+        }
+      },
+      "3": {
+        "power": "0.63467",
+        "energy": "0.01153",
+        "transmission": {
+          "power": "0.10084",
+          "energy": "0.00638"
+        },
+        "distribution": {
+          "power": "0.53383",
+          "energy": "0.00515"
+        }
+      },
+      "4": {
+        "power": "0.06192",
+        "energy": "0.01073",
+        "transmission": {
+          "power": "0.02251",
+          "energy": "0.00578"
+        },
+        "distribution": {
+          "power": "0.03941",
+          "energy": "0.00495"
+        }
+      },
+      "5": {
+        "power": "0.00216",
+        "energy": "0.01099",
+        "transmission": {
+          "power": "0.00036",
+          "energy": "0.00610"
+        },
+        "distribution": {
+          "power": "0.00180",
+          "energy": "0.00489"
+        }
+      }
+    },
+    "3": {
+      "1": {
+        "power": "2.17577",
+        "energy": "0.00860",
+        "transmission": {
+          "power": "0.69861",
+          "energy": "0.00708"
+        },
+        "distribution": {
+          "power": "1.47716",
+          "energy": "0.00152"
+        }
+      },
+      "2": {
+        "power": "1.38106",
+        "energy": "0.00851",
+        "transmission": {
+          "power": "0.46114",
+          "energy": "0.00699"
+        },
+        "distribution": {
+          "power": "0.91992",
+          "energy": "0.00152"
+        }
+      },
+      "3": {
+        "power": "0.47360",
+        "energy": "0.00826",
+        "transmission": {
+          "power": "0.15333",
+          "energy": "0.00677"
+        },
+        "distribution": {
+          "power": "0.32027",
+          "energy": "0.00149"
+        }
+      },
+      "4": {
+        "power": "0.04870",
+        "energy": "0.00781",
+        "transmission": {
+          "power": "0.02427",
+          "energy": "0.00634"
+        },
+        "distribution": {
+          "power": "0.02443",
+          "energy": "0.00147"
+        }
+      },
+      "5": {
+        "power": "0.00172",
+        "energy": "0.00801",
+        "transmission": {
+          "power": "0.00051",
+          "energy": "0.00655"
+        },
+        "distribution": {
+          "power": "0.00121",
+          "energy": "0.00146"
+        }
+      }
+    },
+    "4": {
+      "1": {
+        "power": "0.93295",
+        "energy": "0.00762",
+        "transmission": {
+          "power": "0.39787",
+          "energy": "0.00706"
+        },
+        "distribution": {
+          "power": "0.53508",
+          "energy": "0.00056"
+        }
+      },
+      "2": {
+        "power": "0.47729",
+        "energy": "0.00754",
+        "transmission": {
+          "power": "0.26583",
+          "energy": "0.00698"
+        },
+        "distribution": {
+          "power": "0.21146",
+          "energy": "0.00056"
+        }
+      },
+      "3": {
+        "power": "0.26079",
+        "energy": "0.00731",
+        "transmission": {
+          "power": "0.18771",
+          "energy": "0.00675"
+        },
+        "distribution": {
+          "power": "0.07308",
+          "energy": "0.00056"
+        }
+      },
+      "4": {
+        "power": "0.03307",
+        "energy": "0.00689",
+        "transmission": {
+          "power": "0.03030",
+          "energy": "0.00633"
+        },
+        "distribution": {
+          "power": "0.00277",
+          "energy": "0.00056"
+        }
+      },
+      "5": {
+        "power": "0.00104",
+        "energy": "0.00707",
+        "transmission": {
+          "power": "0.00079",
+          "energy": "0.00651"
+        },
+        "distribution": {
+          "power": "0.00025",
+          "energy": "0.00056"
+        }
+      }
+    }
+  },
+  "without_15min": {
+    "nn": {
+      "power": "2.56848",
+      "energy_vt": "0.01982",
+      "energy_mt": "0.01829",
+      "energy_et": "0.01907"
+    }
+  },
+  "reduced_power_periods": [
+    {
+      "effective_from": "2027-01-01",
+      "effective_until": "2027-02-28",
+      "notes": "2. člen: block-1 power at 70 % (15-min users), 80 % (no 15-min)",
+      "combined": {
+        "0": {
+          "1": "2.26759"
+        },
+        "1": {
+          "1": "2.83251"
+        },
+        "2": {
+          "1": "2.28896"
+        },
+        "3": {
+          "1": "1.52304"
+        },
+        "4": {
+          "1": "0.65307"
+        }
+      },
+      "without_15min": {
+        "nn": "2.05478"
+      }
+    },
+    {
+      "effective_from": "2027-11-01",
+      "effective_until": "2027-12-31",
+      "notes": "3. člen: block-1 power at 90 %",
+      "combined": {
+        "0": {
+          "1": "2.91547"
+        },
+        "1": {
+          "1": "3.64180"
+        },
+        "2": {
+          "1": "2.94295"
+        },
+        "3": {
+          "1": "1.95819"
+        },
+        "4": {
+          "1": "0.83965"
+        }
+      },
+      "without_15min": {
+        "nn": "2.31164"
+      }
+    }
+  ]
+}

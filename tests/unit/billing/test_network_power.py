@@ -51,7 +51,7 @@ def test_november_2026_reduced_power() -> None:
         config=config,
     )
     assert charges[0].rate == Decimal("2.67611")
-    assert "Reduced Nov-Dec 2026" in (charges[0].notes or "")
+    assert "56.b" in (charges[0].notes or "")
     assert amount == Decimal("5") * Decimal("2.67611")
 
 

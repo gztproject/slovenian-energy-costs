@@ -154,6 +154,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     from .coordinator import BillingCoordinator
     from .integrations.souporaba import SouporabaAdapter
     from .storage import BillingStore
+    from .tariffs import preload_tariff_data
+
+    # Bundled tariff tables are JSON files: read them off the event loop.
+    await hass.async_add_executor_job(preload_tariff_data)
 
     hass.data.setdefault(DOMAIN, {})
     data = {**entry.data, **entry.options}

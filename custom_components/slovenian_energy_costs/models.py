@@ -151,6 +151,7 @@ class TariffBlockInfo:
     local_time: datetime
     next_block: int | None = None
     next_transition: datetime | None = None
+    schedule_assumed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -571,6 +572,17 @@ class MonthlyPeriodState:
     vat: Decimal = Decimal("0")
     estimated_invoice: Decimal = Decimal("0")
     power_charged: bool = False
+    fixed_charged: bool = False
+
+    def recompute_invoice(self) -> None:
+        """Estimated invoice = sum of the components (fixed fee is in other)."""
+        self.estimated_invoice = (
+            self.supplier_energy_cost
+            + self.network_energy_cost
+            + self.network_power_cost
+            + self.other_charges
+            + self.vat
+        )
 
     def reset_monetary(self) -> None:
         """Zero month money fields; keep year/month and power_charged."""
@@ -592,11 +604,13 @@ class MonthlyPeriodState:
             "vat": str(self.vat),
             "estimated_invoice": str(self.estimated_invoice),
             "power_charged": self.power_charged,
+            "fixed_charged": self.fixed_charged,
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> MonthlyPeriodState:
-        return cls(
+        power_charged = bool(data.get("power_charged", False))
+        state = cls(
             year=int(data["year"]),
             month=int(data["month"]),
             supplier_energy_cost=_d(data.get("supplier_energy_cost", "0")),
@@ -605,8 +619,13 @@ class MonthlyPeriodState:
             other_charges=_d(data.get("other_charges", "0")),
             vat=_d(data.get("vat", "0")),
             estimated_invoice=_d(data.get("estimated_invoice", "0")),
-            power_charged=bool(data.get("power_charged", False)),
+            power_charged=power_charged,
+            # Before 0.1.0b5 the fixed fee was charged together with power.
+            fixed_charged=bool(data.get("fixed_charged", power_charged)),
         )
+        # Older versions double-counted the fixed fee in the stored total.
+        state.recompute_invoice()
+        return state
 
 
 @dataclass(slots=True)

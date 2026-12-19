@@ -18,7 +18,8 @@ def calculate_monthly_network_power(
 ) -> tuple[Decimal, list[ChargeLine], list[str]]:
     """Calculate monthly agreed-power charges for all configured blocks.
 
-    Applies ANJP239 reduced block-1 power rates for Nov–Dec 2026 when present.
+    Applies transitional reduced block-1 power rates when the bundled tables
+    define them for the month (e.g. Nov 2026 – Feb 2027, Nov–Dec 2027).
     """
     if not config.agreed_power:
         return Decimal("0"), [], ["missing_agreed_power"]
@@ -80,7 +81,7 @@ def calculate_monthly_network_power(
         total += amount
         note = None
         if rate.rate_type == "network_power_reduced":
-            note = "Reduced Nov-Dec 2026 high-season power tariff (ANJP239)"
+            note = rate.notes or "Transitional reduced power tariff"
         charges.append(
             ChargeLine(
                 charge_id=f"network_power_b{block}",

@@ -5,8 +5,6 @@ from __future__ import annotations
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-import pytest
-
 from custom_components.slovenian_energy_costs.models import DayType, Season
 from custom_components.slovenian_energy_costs.tariffs.calendar import (
     TariffCalendar,
@@ -50,10 +48,16 @@ def test_tariff_block_transition() -> None:
     assert info.next_transition.hour == 14
 
 
-def test_missing_future_year_schedule() -> None:
+def test_dates_outside_bundled_schedules_do_not_raise() -> None:
     cal = TariffCalendar()
-    with pytest.raises(ValueError, match="No network tariff schedule"):
-        cal.resolve(datetime(2030, 1, 1, 12, 0, tzinfo=TZ))
+    # The 2027 schedule is open-ended, so later years are covered.
+    later = cal.resolve(datetime(2030, 1, 3, 12, 0, tzinfo=TZ))
+    assert later.schedule_id == "si_network_blocks_2027"
+    assert later.schedule_assumed is False
+    # Before the first bundled schedule: nearest schedule, flagged as assumed.
+    early = cal.resolve(datetime(2023, 1, 3, 12, 0, tzinfo=TZ))
+    assert early.schedule_id == "si_network_blocks_2024_2026"
+    assert early.schedule_assumed is True
 
 
 def test_spring_dst_change() -> None:

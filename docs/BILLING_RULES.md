@@ -8,8 +8,10 @@ This integration produces **estimated** settlements. Official invoices from your
 |------|--------|
 | Base | Physical grid import (kWh) |
 | Rate | Combined transmission + distribution by user category and time block |
-| Source | [ANJP239](https://pisrs.si/pregledPredpisa?id=ANJP239) / [URO tariff tables](https://www.uro.si/documents/d/guest/tp_od_1_3_2026_do_31_12_2026) |
-| Effective | 2026-03-01 … 2026-12-31 |
+| Source 2026 | [ANJP239](https://pisrs.si/pregledPredpisa?id=ANJP239) / [URO tariff tables](https://www.uro.si/documents/d/guest/tp_od_1_3_2026_do_31_12_2026) |
+| Source 2027 | [Uradni list RS 2392/26](https://pisrs.si/pregledPredpisa?sop=2026-01-3052) / [AGEN tariff tables 2027](https://www.agen-rs.si/documents/10926/32579/Tarifne+postavke+omre%C5%BEnine+za+leto+2027/ada22691-c550-4c47-9f34-4ea1c1032773) |
+| Effective | 2026-03-01 … 2027-12-31 |
+| Time blocks | New hours from 2027-01-01 (methodology Annex 2, ch. 3, Uradni list RS 76/25) |
 | Souporaba | Does **not** reduce network-billable kWh |
 
 ## Network power (dogovorjena obračunska moč)
@@ -17,9 +19,9 @@ This integration produces **estimated** settlements. Official invoices from your
 | Item | Value |
 |------|--------|
 | Base | Configured agreed power per block (kW) |
-| Rate | EUR/kW/month from ANJP239 |
-| Special | Nov–Dec 2026 block 1 uses **reduced** high-season tariffs (`power_reduced_high_2026`) |
-| Source | ANJP239 NPB special article |
+| Rate | EUR/kW/month from the bundled tariff tables |
+| Special | Block 1 uses **reduced** transitional tariffs: 70 % Nov 2026–Feb 2027, 90 % Nov–Dec 2027 (80 %/90 % without 15-min metering) |
+| Source | Methodology Article 56.b; tariff act UL RS 2392/26, Articles 2 and 3 |
 
 ## Excess power (presežna moč)
 

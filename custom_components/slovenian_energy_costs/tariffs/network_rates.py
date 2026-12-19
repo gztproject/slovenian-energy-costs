@@ -33,7 +33,7 @@ def get_network_power_rate(
     network_block: int,
     registry: RateRegistry | None = None,
 ) -> RateRecord:
-    """Return network power rate, preferring Nov-Dec 2026 reduced rates."""
+    """Return network power rate, preferring transitional reduced rates."""
     reg = registry or get_default_registry()
     reduced = reg.try_find(
         "network_power_reduced",

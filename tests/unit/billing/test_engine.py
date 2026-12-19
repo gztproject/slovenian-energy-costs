@@ -6,6 +6,8 @@ from datetime import datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from custom_components.slovenian_energy_costs.billing.engine import BillingEngine
 from custom_components.slovenian_energy_costs.models import (
     ComputationQuality,
@@ -83,21 +85,40 @@ def test_dynamic_tariff_and_markup() -> None:
     assert price.price_ex_vat == Decimal("0.121")
 
 
-def test_vat_inclusive_no_double_vat(site_config: SiteConfig) -> None:
-    site_config.prices_include_vat = True
-    site_config.supplier_et_price = Decimal("0.122")
-    site_config.enable_levies = False
-    engine = BillingEngine(site_config)
-    when = datetime(2026, 6, 15, 10, 0, tzinfo=TZ)
-    interval = SettlementInterval(
+def _one_kwh(when: datetime) -> SettlementInterval:
+    return SettlementInterval(
         interval_id="v",
         interval_start=when,
         interval_end=when,
         physical_import_kwh=Decimal("1"),
         supplier_billable_kwh=Decimal("1"),
     )
-    result = engine.calculate_interval(interval)
-    assert "supplier_prices_include_vat_no_double_vat" in result.notes
+
+
+@pytest.mark.parametrize(
+    ("include_vat", "price"), [(False, Decimal("0.10")), (True, Decimal("0.122"))]
+)
+def test_vat_inclusive_price_books_same_cost_as_ex_vat(
+    site_config: SiteConfig, include_vat: bool, price: Decimal
+) -> None:
+    """0.122 EUR incl. 22 % VAT and 0.10 EUR excl. VAT are the same contract."""
+    site_config.prices_include_vat = include_vat
+    site_config.supplier_et_price = price
+    engine = BillingEngine(site_config)
+    when = datetime(2026, 6, 15, 10, 0, tzinfo=TZ)
+    result = engine.calculate_interval(_one_kwh(when))
+
+    assert result.supplier_energy_cost == Decimal("0.1")
+    network = Decimal("0.01998")  # group 0, block 2 (June workday 10:00, 2026)
+    levies = Decimal("0.00300")
+    expected_vat = (Decimal("0.1") + network + levies) * Decimal("0.22")
+    assert result.vat == expected_vat
+    assert result.variable_cost_total == (
+        Decimal("0.1") + network + levies + expected_vat
+    )
+    # The booked cost matches what the current price sensor advertises.
+    _, _, _, price_sensor = engine.current_variable_price(when)
+    assert result.variable_cost_total == price_sensor
 
 
 def test_contract_discount() -> None:

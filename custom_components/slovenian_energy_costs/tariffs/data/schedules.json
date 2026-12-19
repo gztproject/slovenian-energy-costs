@@ -5,46 +5,294 @@
       "effective_from": "2024-07-01",
       "effective_until": "2026-12-31",
       "timezone": "Europe/Ljubljana",
-      "high_season_months": [11, 12, 1, 2],
-      "description": "Five time blocks for Slovenian network charges (omrežnina).",
+      "high_season_months": [
+        11,
+        12,
+        1,
+        2
+      ],
+      "description": "Five time blocks for Slovenian network charges (omrežnina), valid until 31 Dec 2026.",
       "workday": {
         "high": [
-          {"start": "00:00", "end": "06:00", "block": 3},
-          {"start": "06:00", "end": "07:00", "block": 2},
-          {"start": "07:00", "end": "14:00", "block": 1},
-          {"start": "14:00", "end": "16:00", "block": 2},
-          {"start": "16:00", "end": "20:00", "block": 1},
-          {"start": "20:00", "end": "22:00", "block": 2},
-          {"start": "22:00", "end": "24:00", "block": 3}
+          {
+            "start": "00:00",
+            "end": "06:00",
+            "block": 3
+          },
+          {
+            "start": "06:00",
+            "end": "07:00",
+            "block": 2
+          },
+          {
+            "start": "07:00",
+            "end": "14:00",
+            "block": 1
+          },
+          {
+            "start": "14:00",
+            "end": "16:00",
+            "block": 2
+          },
+          {
+            "start": "16:00",
+            "end": "20:00",
+            "block": 1
+          },
+          {
+            "start": "20:00",
+            "end": "22:00",
+            "block": 2
+          },
+          {
+            "start": "22:00",
+            "end": "24:00",
+            "block": 3
+          }
         ],
         "low": [
-          {"start": "00:00", "end": "06:00", "block": 4},
-          {"start": "06:00", "end": "07:00", "block": 3},
-          {"start": "07:00", "end": "14:00", "block": 2},
-          {"start": "14:00", "end": "16:00", "block": 3},
-          {"start": "16:00", "end": "20:00", "block": 2},
-          {"start": "20:00", "end": "22:00", "block": 3},
-          {"start": "22:00", "end": "24:00", "block": 4}
+          {
+            "start": "00:00",
+            "end": "06:00",
+            "block": 4
+          },
+          {
+            "start": "06:00",
+            "end": "07:00",
+            "block": 3
+          },
+          {
+            "start": "07:00",
+            "end": "14:00",
+            "block": 2
+          },
+          {
+            "start": "14:00",
+            "end": "16:00",
+            "block": 3
+          },
+          {
+            "start": "16:00",
+            "end": "20:00",
+            "block": 2
+          },
+          {
+            "start": "20:00",
+            "end": "22:00",
+            "block": 3
+          },
+          {
+            "start": "22:00",
+            "end": "24:00",
+            "block": 4
+          }
         ]
       },
       "weekend_holiday": {
         "high": [
-          {"start": "00:00", "end": "06:00", "block": 4},
-          {"start": "06:00", "end": "07:00", "block": 3},
-          {"start": "07:00", "end": "14:00", "block": 2},
-          {"start": "14:00", "end": "16:00", "block": 3},
-          {"start": "16:00", "end": "20:00", "block": 2},
-          {"start": "20:00", "end": "22:00", "block": 3},
-          {"start": "22:00", "end": "24:00", "block": 4}
+          {
+            "start": "00:00",
+            "end": "06:00",
+            "block": 4
+          },
+          {
+            "start": "06:00",
+            "end": "07:00",
+            "block": 3
+          },
+          {
+            "start": "07:00",
+            "end": "14:00",
+            "block": 2
+          },
+          {
+            "start": "14:00",
+            "end": "16:00",
+            "block": 3
+          },
+          {
+            "start": "16:00",
+            "end": "20:00",
+            "block": 2
+          },
+          {
+            "start": "20:00",
+            "end": "22:00",
+            "block": 3
+          },
+          {
+            "start": "22:00",
+            "end": "24:00",
+            "block": 4
+          }
         ],
         "low": [
-          {"start": "00:00", "end": "06:00", "block": 5},
-          {"start": "06:00", "end": "07:00", "block": 4},
-          {"start": "07:00", "end": "14:00", "block": 3},
-          {"start": "14:00", "end": "16:00", "block": 4},
-          {"start": "16:00", "end": "20:00", "block": 3},
-          {"start": "20:00", "end": "22:00", "block": 4},
-          {"start": "22:00", "end": "24:00", "block": 5}
+          {
+            "start": "00:00",
+            "end": "06:00",
+            "block": 5
+          },
+          {
+            "start": "06:00",
+            "end": "07:00",
+            "block": 4
+          },
+          {
+            "start": "07:00",
+            "end": "14:00",
+            "block": 3
+          },
+          {
+            "start": "14:00",
+            "end": "16:00",
+            "block": 4
+          },
+          {
+            "start": "16:00",
+            "end": "20:00",
+            "block": 3
+          },
+          {
+            "start": "20:00",
+            "end": "22:00",
+            "block": 4
+          },
+          {
+            "start": "22:00",
+            "end": "24:00",
+            "block": 5
+          }
+        ]
+      }
+    },
+    {
+      "schedule_id": "si_network_blocks_2027",
+      "effective_from": "2027-01-01",
+      "effective_until": null,
+      "timezone": "Europe/Ljubljana",
+      "high_season_months": [
+        11,
+        12,
+        1,
+        2
+      ],
+      "description": "Five time blocks from 1 Jan 2027 (Annex 2, chapter 3 of the network charge methodology act, as amended by Uradni list RS 76/25). Open-ended: valid until the methodology changes again.",
+      "source_url": "https://www.agen-rs.si/documents/10926/554036/Sprejeti+akt_20251006/893bdb24-a92b-4596-a044-df93eb81b186",
+      "workday": {
+        "high": [
+          {
+            "start": "00:00",
+            "end": "06:00",
+            "block": 3
+          },
+          {
+            "start": "06:00",
+            "end": "12:00",
+            "block": 1
+          },
+          {
+            "start": "12:00",
+            "end": "17:00",
+            "block": 2
+          },
+          {
+            "start": "17:00",
+            "end": "20:00",
+            "block": 1
+          },
+          {
+            "start": "20:00",
+            "end": "22:00",
+            "block": 2
+          },
+          {
+            "start": "22:00",
+            "end": "24:00",
+            "block": 3
+          }
+        ],
+        "low": [
+          {
+            "start": "00:00",
+            "end": "06:00",
+            "block": 5
+          },
+          {
+            "start": "06:00",
+            "end": "12:00",
+            "block": 3
+          },
+          {
+            "start": "12:00",
+            "end": "17:00",
+            "block": 4
+          },
+          {
+            "start": "17:00",
+            "end": "22:00",
+            "block": 3
+          },
+          {
+            "start": "22:00",
+            "end": "24:00",
+            "block": 5
+          }
+        ]
+      },
+      "weekend_holiday": {
+        "high": [
+          {
+            "start": "00:00",
+            "end": "06:00",
+            "block": 4
+          },
+          {
+            "start": "06:00",
+            "end": "12:00",
+            "block": 3
+          },
+          {
+            "start": "12:00",
+            "end": "17:00",
+            "block": 4
+          },
+          {
+            "start": "17:00",
+            "end": "22:00",
+            "block": 3
+          },
+          {
+            "start": "22:00",
+            "end": "24:00",
+            "block": 4
+          }
+        ],
+        "low": [
+          {
+            "start": "00:00",
+            "end": "06:00",
+            "block": 5
+          },
+          {
+            "start": "06:00",
+            "end": "12:00",
+            "block": 4
+          },
+          {
+            "start": "12:00",
+            "end": "17:00",
+            "block": 5
+          },
+          {
+            "start": "17:00",
+            "end": "22:00",
+            "block": 4
+          },
+          {
+            "start": "22:00",
+            "end": "24:00",
+            "block": 5
+          }
         ]
       }
     }

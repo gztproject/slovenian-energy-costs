@@ -13,7 +13,7 @@ Custom Home Assistant integration that estimates Slovenian electricity costs —
 
 > **Disclaimer:** This integration produces **estimated** financial settlements for home automation. It is **not** an official invoice and may differ from your supplier or DSO bill.
 
-> **Pre-release:** `0.1.0b4` is a beta. In HACS, enable **Show beta versions** before installing.
+> **Pre-release:** `0.1.0b5` is a beta. In HACS, enable **Show beta versions** before installing.
 
 **Minimum Home Assistant version:** 2025.1.0
 
@@ -27,7 +27,8 @@ Custom Home Assistant integration that estimates Slovenian electricity costs —
 - HACS custom repository install
 - Single tariff (ET), dual tariff (VT/MT), and dynamic supplier pricing
 - Internal Slovenian network tariff calendar (`Europe/Ljubljana`, five time blocks)
-- Bundled ANJP239 network rates for 1 Mar 2026 – 31 Dec 2026, including **Nov–Dec 2026 reduced power tariffs**
+- Bundled official network rates for 1 Mar 2026 – 31 Dec 2027 (ANJP239 for 2026, Uradni list RS 2392/26 for 2027), including the transitional reduced block-1 power rates
+- The new 2027 time-block hours (from 1 Jan 2027), with Slovenian holidays computed for any year
 - Accumulated monetary sensors compatible with the Energy dashboard
 - Optional first-class Souporaba (`energy_sharing`) interoperability
 - Annual net-metering donor accounting with honest incomplete-history handling
@@ -125,7 +126,7 @@ ruff check custom_components tests
 
 ## Known limitations
 
-- No official 2027+ rate tables until published (calculations for those dates are incomplete)
+- No official 2028+ rate tables until published. From then on supplier energy, levies and VAT are still booked, network charges are marked `incomplete`, and a repair issue asks you to update
 - Excess power requires an explicitly configured rate
 - No historical replay if Souporaba intervals were missed while this integration was offline
 - Estimates only — not legal billing proof

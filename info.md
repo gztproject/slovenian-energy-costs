@@ -10,7 +10,7 @@ This is a **pre-release**. Enable **Show beta versions** in HACS before installi
 
 - Current €/kWh price and accumulated cost sensors for the Energy dashboard
 - ET, VT/MT, and dynamic supplier prices
-- Slovenian network charges (*omrežnina*), including Nov–Dec 2026 reduced power tariffs
+- Slovenian network charges (*omrežnina*) for 2026 and 2027, including the new 2027 time blocks
 - Optional Souporaba (`energy_sharing`) receiver savings and donor annual net metering
 
 ## Install

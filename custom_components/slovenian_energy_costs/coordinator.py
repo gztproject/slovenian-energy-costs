@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -14,7 +15,7 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
-from .billing.engine import BillingEngine
+from .billing.engine import NOTE_NETWORK_RATE_MISSING, BillingEngine, is_bookable
 from .billing.net_metering import (
     apply_interval_to_net_metering,
     apply_opening_from_config,
@@ -40,7 +41,9 @@ from .models import (
     SettlementInterval,
     SiteConfig,
 )
+from .repairs import async_update_missing_tariff_issue
 from .storage import BillingStore
+from .tariffs.calendar import to_local
 
 try:
     from zoneinfo import ZoneInfo
@@ -48,6 +51,7 @@ except ImportError:  # pragma: no cover
     from backports.zoneinfo import ZoneInfo  # type: ignore[no-redef]
 
 TZ = ZoneInfo(TIMEZONE)
+_LOGGER = logging.getLogger(__name__)
 
 
 def _to_decimal(value: Any) -> Decimal | None:
@@ -104,6 +108,7 @@ class BillingCoordinator:
             "variable": None,
         }
         self._last_status: str = "initializing"
+        self._missing_tariff_on: date | None = None
         self.data = store.data
 
     @property
@@ -121,7 +126,10 @@ class BillingCoordinator:
 
     def _notify(self) -> None:
         for listener in list(self._listeners):
-            listener()
+            try:
+                listener()
+            except Exception:  # one broken entity must not stop the others
+                _LOGGER.exception("Error updating a Slovenian Energy Costs entity")
 
     async def async_setup(self) -> None:
         await self.store.async_load()
@@ -129,6 +137,7 @@ class BillingCoordinator:
         self._ensure_monthly()
         self._ensure_net_metering()
         self._refresh_prices(dt_util.now())
+        self._check_tariff_coverage(to_local(dt_util.now()).date())
 
         # Schedule interval boundary processing
         minutes = list(range(0, 60, self.config.interval_minutes))
@@ -198,10 +207,15 @@ class BillingCoordinator:
     async def _on_souporaba_intervals(
         self, intervals: list[SettlementInterval]
     ) -> None:
-        for interval in intervals:
-            await self._book_interval(interval)
+        self._book_souporaba(intervals)
         await self.store.async_save()
         self._notify()
+
+    def _book_souporaba(self, intervals: list[SettlementInterval]) -> None:
+        for interval in intervals:
+            if not self._book_interval(interval) and self.souporaba_adapter:
+                # Let the adapter offer this interval again on the next poll.
+                self.souporaba_adapter.release(interval.interval_id)
 
     async def async_process_due_intervals(
         self, now: datetime | None = None
@@ -214,17 +228,17 @@ class BillingCoordinator:
         if self.config.settlement_source == SETTLEMENT_SOUPORABA:
             if self.souporaba_adapter is not None:
                 intervals = await self.souporaba_adapter.get_completed_intervals()
-                for interval in intervals:
-                    await self._book_interval(interval)
+                self._book_souporaba(intervals)
         else:
-            await self._process_physical(now)
+            self._process_physical(now)
 
-        # Monthly power charge once per month
-        await self._maybe_charge_monthly_power(now.date())
+        today = to_local(now).date()
+        self._maybe_charge_monthly(today)
+        self._check_tariff_coverage(today)
         await self.store.async_save()
         self._notify()
 
-    async def _process_physical(self, now: datetime) -> None:
+    def _process_physical(self, now: datetime) -> None:
         import_kwh = _entity_kwh(self.hass, self.config.grid_import_entity)
         if import_kwh is None:
             self._last_status = "source_unavailable"
@@ -259,9 +273,8 @@ class BillingCoordinator:
             interval_minutes=self.config.interval_minutes,
         )
 
-        # Advance baseline always
         start = interval_end - timedelta(minutes=self.config.interval_minutes)
-        self.data.meter_baseline = MeterBaseline(
+        new_baseline = MeterBaseline(
             interval_id=make_interval_id(start),
             timestamp=interval_end,
             import_total_kwh=import_kwh,
@@ -269,22 +282,24 @@ class BillingCoordinator:
         )
 
         if is_reset or interval is None:
+            self.data.meter_baseline = new_baseline
             self._last_status = "source_counter_reset"
             self.data.billing_data_quality = ComputationQuality.INCOMPLETE.value
             return
 
-        # Optional shared energy from mirrored entity (donor without local Souporaba)
-        if self.config.shared_energy_entity:
-            shared_total = _entity_kwh(self.hass, self.config.shared_energy_entity)
-            # Without baseline for shared, skip deduction this interval
-            _ = shared_total
+        if not self._book_interval(interval):
+            # Keep the old baseline so this energy is billed on the next
+            # successful boundary instead of being dropped.
+            self._last_status = "booking_failed"
+            return
 
-        await self._book_interval(interval)
+        self.data.meter_baseline = new_baseline
         self._last_status = "ready"
 
-    async def _book_interval(self, interval: SettlementInterval) -> None:
+    def _book_interval(self, interval: SettlementInterval) -> bool:
+        """Book one interval. Returns False if it could not be calculated."""
         if interval.interval_id in self.data.processed_interval_ids:
-            return
+            return True
 
         dynamic = None
         if self.config.dynamic_price_entity:
@@ -296,31 +311,35 @@ class BillingCoordinator:
                 )
             )
 
-        result = self.engine.calculate_interval(interval, dynamic_price=dynamic)
+        try:
+            result = self.engine.calculate_interval(interval, dynamic_price=dynamic)
+        except Exception as err:  # noqa: BLE001 - keep the integration running
+            _LOGGER.warning(
+                "Could not price interval %s (%s); it will be retried",
+                interval.interval_id,
+                err,
+            )
+            self.data.billing_data_quality = ComputationQuality.INCOMPLETE.value
+            return False
 
-        if result.quality in {
-            ComputationQuality.ACTUAL,
-            ComputationQuality.ESTIMATED,
-        }:
+        if NOTE_NETWORK_RATE_MISSING in result.notes:
+            self._missing_tariff_on = to_local(interval.interval_start).date()
+
+        if is_bookable(result):
             self.data.counters.apply_interval(result)
             if self.data.monthly:
                 self.data.monthly.supplier_energy_cost += result.supplier_energy_cost
                 self.data.monthly.network_energy_cost += result.network_energy_cost
                 self.data.monthly.vat += result.vat
                 self.data.monthly.other_charges += result.applicable_levies
-                self.data.monthly.estimated_invoice = (
-                    self.data.monthly.supplier_energy_cost
-                    + self.data.monthly.network_energy_cost
-                    + self.data.monthly.network_power_cost
-                    + self.data.monthly.other_charges
-                    + self.data.monthly.vat
-                    + self.config.fixed_monthly_supplier
-                )
+                self.data.monthly.recompute_invoice()
 
             models = set(self.config.billing_models)
             if models & {MODEL_NET_METERING, MODEL_SOUPORABA_DONOR}:
                 if self.data.net_metering is None:
-                    self._ensure_net_metering(interval.interval_start.date())
+                    self._ensure_net_metering(
+                        to_local(interval.interval_start).date()
+                    )
                 assert self.data.net_metering is not None
                 apply_interval_to_net_metering(
                     self.data.net_metering, interval, config=self.config
@@ -331,54 +350,58 @@ class BillingCoordinator:
         self.data.last_billing_result = result
         self.data.last_reconciliation_status = interval.reconciliation_status
         self.data.billing_data_quality = result.quality.value
+        return True
 
-        # Keep invoice total including fixed components booked so far
-        if result.quality in {
-            ComputationQuality.ACTUAL,
-            ComputationQuality.ESTIMATED,
-        }:
-            # fixed monthly is applied in monthly power routine once
-            pass
+    def _maybe_charge_monthly(self, today: date) -> None:
+        """Charge agreed power and the fixed supplier fee once per month.
 
-    async def _maybe_charge_monthly_power(self, today: date) -> None:
+        Both are charged after the first booked interval of the month. They are
+        tracked separately so missing power rates never block the fixed fee.
+        """
         monthly = self.data.monthly
-        if monthly is None or monthly.power_charged:
-            return
-        if today.day < 1:
-            return
-        # Charge once after first successful interval of the month
-        if not self.data.last_processed_interval_id:
+        if monthly is None or not self.data.last_processed_interval_id:
             return
 
-        amount, _charges, warnings = calculate_monthly_network_power(
-            when=today,
-            config=self.config,
-            registry=self.engine.registry,
-        )
-        if warnings and amount == 0:
-            return
-
-        vat = apply_vat(amount, self.config.vat_rate)
-        monthly.network_power_cost += amount
-        monthly.vat += vat
-        monthly.estimated_invoice = (
-            monthly.supplier_energy_cost
-            + monthly.network_energy_cost
-            + monthly.network_power_cost
-            + monthly.other_charges
-            + monthly.vat
-            + self.config.fixed_monthly_supplier
-        )
-        self.data.counters.network_power_cost_total += amount
-        self.data.counters.vat_total += vat
-        self.data.counters.invoice_cost_total += amount + vat
-        if self.config.fixed_monthly_supplier and not monthly.power_charged:
+        if not monthly.fixed_charged:
             fixed = self.config.fixed_monthly_supplier
-            fixed_vat = apply_vat(fixed, self.config.vat_rate)
-            monthly.other_charges += fixed
-            monthly.vat += fixed_vat
-            self.data.counters.invoice_cost_total += fixed + fixed_vat
-        monthly.power_charged = True
+            if fixed:
+                fixed_vat = apply_vat(fixed, self.config.vat_rate)
+                monthly.other_charges += fixed
+                monthly.vat += fixed_vat
+                self.data.counters.vat_total += fixed_vat
+                self.data.counters.invoice_cost_total += fixed + fixed_vat
+            monthly.fixed_charged = True
+
+        if not monthly.power_charged:
+            amount, _charges, warnings = calculate_monthly_network_power(
+                when=today,
+                config=self.config,
+                registry=self.engine.registry,
+            )
+            if warnings and amount == 0:
+                if any("No network_power" in w for w in warnings):
+                    self._missing_tariff_on = today
+                monthly.recompute_invoice()
+                return  # retried on the next boundary
+            vat = apply_vat(amount, self.config.vat_rate)
+            monthly.network_power_cost += amount
+            monthly.vat += vat
+            self.data.counters.network_power_cost_total += amount
+            self.data.counters.vat_total += vat
+            self.data.counters.invoice_cost_total += amount + vat
+            monthly.power_charged = True
+
+        monthly.recompute_invoice()
+
+    def _check_tariff_coverage(self, today: date) -> None:
+        """Raise a repair issue while today's network rates are not bundled."""
+        if not self.engine.registry.covers("network_energy", today):
+            self._missing_tariff_on = today
+        elif self._missing_tariff_on is not None and self._missing_tariff_on < today:
+            self._missing_tariff_on = None
+        async_update_missing_tariff_issue(
+            self.hass, self.entry_id, self._missing_tariff_on
+        )
 
     def _ensure_monthly(self, today: date | None = None) -> None:
         today = today or dt_util.now().date()
@@ -421,8 +444,9 @@ class BillingCoordinator:
                 "levies": levies,
                 "variable": variable,
             }
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as err:  # noqa: BLE001 - prices are best effort
+            _LOGGER.debug("Could not refresh current prices: %s", err)
+            self._current_prices = dict.fromkeys(self._current_prices)
 
     def get_price(self, key: str) -> Decimal | None:
         return self._current_prices.get(key)

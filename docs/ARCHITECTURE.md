@@ -22,13 +22,14 @@ Do **not** use `total_increasing` with `monetary` — Home Assistant expects `to
 
 | Rule | Status |
 |------|--------|
-| Network 5-block calendar (Europe/Ljubljana) | Implemented (bundled schedule through 2026-12-31) |
-| ANJP239 network energy + power rates 1.3.2026–31.12.2026 | Bundled |
-| Nov–Dec 2026 reduced block-1 power | Bundled (`network_power_reduced`) |
+| Network 5-block calendar (Europe/Ljubljana) | Implemented: schedule until 2026-12-31, new hours from 2027-01-01 (open-ended) |
+| Network energy + power rates 1.3.2026–31.12.2026 (ANJP239) | Bundled (`network_rates_2026.json`) |
+| Network energy + power rates 1.1.2027–31.12.2027 (UL RS 2392/26) | Bundled (`network_rates_2027.json`) |
+| Transitional reduced block-1 power (Nov 2026–Feb 2027, Nov–Dec 2027) | Bundled as dated `reduced_power_periods` |
 | Supplier ET / VT-MT / dynamic | Configurable |
 | Levies / VAT | Configurable rates (verify against current law) |
 | Excess power | Incomplete unless user supplies rate |
-| 2027+ official tables | Missing → quality `incomplete` + warning |
+| 2028+ official tables | Missing → network part `incomplete`, other costs booked, repair issue raised |
 
 ## Open assumptions
 

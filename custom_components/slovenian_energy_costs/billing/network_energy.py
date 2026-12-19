@@ -23,7 +23,7 @@ def calculate_network_energy(
     Returns (amount, charge_line, block, warning).
     """
     block_info = get_tariff_block(when)
-    day = when.date() if isinstance(when, datetime) else when
+    day = block_info.local_time.date()
     try:
         amount, rate = network_energy_cost(
             physical_import_kwh,
